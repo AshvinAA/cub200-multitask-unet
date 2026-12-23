@@ -2,7 +2,7 @@
 
 One PyTorch model that segments a bird from its background and identifies which of 200 species it is, trained on CUB-200-2011. The project compares U-Net, Attention U-Net and BiFPN decoders, several pretrained encoders, and different training recipes under identical conditions.
 
-The main deliverable is a single notebook, trained on a separate GPU machine.
+The main deliverable is a single notebook, trained on this PC (RTX 3060 Laptop, 6 GB).
 
 **Status:** planning. No model code has been written yet.
 
@@ -10,11 +10,39 @@ The main deliverable is a single notebook, trained on a separate GPU machine.
 
 | Decision | Why it matters | Working assumption |
 |---|---|---|
-| GPU, VRAM and OS of the training PC | Sets image size and batch size | 320 px. With about 8 GB or less, use 256 px for every run |
 | Faculty approval for pretrained encoders | Stages A, B, D, E and F use them | Approved. If not, rework those stages around the scratch U-Net |
 | Fresh repo or keep this one | The dataset makes the git history about 2.25 GB | Not decided. A fresh repo is recommended |
 
-Image size must be settled before stage A and must not change afterwards.
+Image size is settled at 256 px for every run and must not change after stage A starts.
+
+## Training PC
+
+| Part | Detail |
+|---|---|
+| GPU | NVIDIA RTX 3060 Laptop, 6 GB VRAM |
+| CPU | AMD Ryzen 7 4800H, 8 cores / 16 threads |
+| RAM | 24 GB |
+| Free disk | About 289 GB on C:, 737 GB on D: |
+| OS | Windows 10 |
+| Python | 3.12.10, PyTorch 2.14.1 with CUDA 13.0 (GPU detected) |
+| Still to install | `opencv-python` (CLAHE), `notebook` |
+
+Speeds measured on this PC with synthetic batches: 256 px, mixed precision, full forward and backward pass.
+
+| Model | Batch size | Images per second |
+|---|---|---|
+| Attention U-Net from scratch, 64 to 1024 channels | 8 | 45 |
+| MobileNetV2 + Base decoder | 16 | 216 |
+| EfficientNet-B0 + Base decoder | 16 | 181 |
+| ResNet-50 + Base decoder | 16 | 125 |
+| DenseNet-121 + Base decoder | 16 | 116 |
+
+- **Memory:** the scratch Attention U-Net used about 2.8 GB at batch 8, so it fits with room to spare.
+- **Do not use `channels_last`.** It made training about 4 times slower on this GPU.
+- **Leave `cudnn.benchmark` off.** It added about 30 seconds of startup and no speed.
+- **Data loading:** 4 workers loaded and augmented about 430 images per second, so loading is not the bottleneck. CLAHE was not included in that test.
+- **Python version:** plain `py` starts 3.14 on this PC. Select the 3.12 kernel in the notebook.
+- **Long runs:** keep the laptop plugged in and ventilated, turn sleep off, and close other GPU apps.
 
 ## Requirements
 
@@ -65,11 +93,13 @@ README.md, requirements.txt, .gitignore
 | Item | Choice |
 |---|---|
 | Split | 5,394 train / 600 validation / 5,794 test, with exactly 3 validation images per class |
-| Input | 320×320, aspect ratio kept, padded |
+| Input | 256×256, aspect ratio kept, padded |
+| Batch size | 8 for scratch models, 16 for pretrained models |
+| Data loading | 4 workers, pinned memory |
 | Masks | Binarized at ≥128 before resizing, nearest-neighbour interpolation |
 | Augmentation | Train only, factor 3: flip, ±15° rotation, scale/crop, brightness, mild colour, small occlusions |
 | Loss | (BCE + Dice) + cross-entropy with label smoothing |
-| Training | Mixed precision, warmup + cosine schedule, fixed number of epochs |
+| Training | Mixed precision, default memory layout, warmup + cosine schedule, fixed number of epochs |
 | Best checkpoint | Highest average of validation mIoU and top-1 |
 | Headline mIoU | Bird IoU per image, averaged. Two-class mIoU is also logged |
 
@@ -108,7 +138,10 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 
 - **Reused runs:** the Base decoder result for stage E comes from stage D. Stage F is compared with the matching fixed-weight run from D or E.
 - **Starting lengths:** short is 5 epochs, full is 15, from scratch is 40. Each epoch covers 3 augmented views of every training image.
-- **Total cost:** about 3.9 million training images, or roughly 11 hours at 100 images per second, excluding validation. The notebook measures the real speed before the long runs.
+- **Total cost:** about 3.9 million training images, or roughly 12.5 hours of pure training at the measured speeds. Allow about 16 hours with validation, loading and checkpoints.
+- **Time per stage:** A and B about 1.4 h together, C about 8 h, D about 1.8 h, E about 0.8 h, F about 0.4 h. This assumes EfficientNet-B0 for A, B, E and F. Attention and BiFPN on a pretrained encoder were not timed.
+- **Schedule:** run C overnight (about 4 h per model) and the other stages in a second session. Save a resumable checkpoint every epoch.
+- **If time runs short:** cut augmentation views from 3 to 2 for every run, which saves about a third. Do not change it for only some runs.
 - **Preprocessing:** both enhancement methods work on the LAB lightness channel, so the test compares only global and local enhancement. Per-channel RGB equalization is shown as an illustration of colour distortion.
 
 ### Interpreting the results
@@ -143,8 +176,8 @@ The default view follows the guidelines: original class, predicted class and IoU
 
 - [ ] **1. Data:** repo files, `data.py`, notebook sections 2–4. *Done when splits are exact, masks contain only 0 and 1, and overlays line up.*
 - [ ] **2. Models:** encoders, decoders, losses, metrics. *Done when every combination outputs the correct shapes.*
-- [ ] **3. Training code:** training loop, experiment configs, demo. *Done when the smoke test passes on the training PC.*
-- [ ] **4. Training:** stages A–F on the training PC. *Done when all checkpoints and result files are saved.*
+- [ ] **3. Training code:** training loop, experiment configs, demo. *Done when the smoke test passes on this PC and peak memory stays under 5 GB.*
+- [ ] **4. Training:** stages A–F on this PC. *Done when all checkpoints and result files are saved.*
 - [ ] **5. Write-up:** conclusions, README, viva notes. *Done when the notebook runs top to bottom from saved checkpoints.*
 
 ## Publishing
