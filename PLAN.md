@@ -2,7 +2,7 @@
 
 One PyTorch model that segments a bird from its background and identifies which of 200 species it is, trained on CUB-200-2011. The project compares U-Net, Attention U-Net and BiFPN decoders, several pretrained encoders, and different training recipes under identical conditions.
 
-The main deliverable is a single notebook, trained on this PC (RTX 3060 Laptop, 6 GB).
+The main deliverable is a single notebook. It will be trained on either an RTX 3060 laptop (6 GB) or Kaggle. That choice is still open, so the code must run on both.
 
 **Status:** planning. No model code has been written yet.
 
@@ -11,11 +11,18 @@ The main deliverable is a single notebook, trained on this PC (RTX 3060 Laptop, 
 | Decision | Why it matters | Working assumption |
 |---|---|---|
 | Faculty approval for pretrained encoders | Stages A, B, D, E and F use them | Approved. If not, rework those stages around the scratch U-Net |
+| Training machine: RTX 3060 laptop or Kaggle | Sets the running time, file paths and how long runs are split up | Not decided. Choose after the smoke test and a short speed test, before stage A |
 | Fresh repo or keep this one | The dataset makes the git history about 2.25 GB | Not decided. A fresh repo is recommended |
 
-Image size is settled at 256 px for every run and must not change after stage A starts.
+Image size is settled at 256 px for every run, on either machine, and must not change after stage A starts.
 
-## Training PC
+## Training machine options
+
+- **Same settings on both:** image size, batch sizes and epochs do not depend on the machine.
+- **One machine for all runs:** do not switch partway through a comparison, because library versions and speeds differ.
+- **Paths:** the data, checkpoint and results folders are set in one config cell, so nothing else changes between machines.
+
+### Option 1: RTX 3060 laptop
 
 | Part | Detail |
 |---|---|
@@ -27,7 +34,7 @@ Image size is settled at 256 px for every run and must not change after stage A 
 | Python | 3.12.10, PyTorch 2.14.1 with CUDA 13.0 (GPU detected) |
 | Still to install | `opencv-python` (CLAHE), `notebook` |
 
-Speeds measured on this PC with synthetic batches: 256 px, mixed precision, full forward and backward pass.
+Speeds measured on the laptop with synthetic batches: 256 px, mixed precision, full forward and backward pass.
 
 | Model | Batch size | Images per second |
 |---|---|---|
@@ -41,8 +48,20 @@ Speeds measured on this PC with synthetic batches: 256 px, mixed precision, full
 - **Do not use `channels_last`.** It made training about 4 times slower on this GPU.
 - **Leave `cudnn.benchmark` off.** It added about 30 seconds of startup and no speed.
 - **Data loading:** 4 workers loaded and augmented about 430 images per second, so loading is not the bottleneck. CLAHE was not included in that test.
-- **Python version:** plain `py` starts 3.14 on this PC. Select the 3.12 kernel in the notebook.
+- **Python version:** plain `py` starts 3.14 on the laptop. Select the 3.12 kernel in the notebook.
 - **Long runs:** keep the laptop plugged in and ventilated, turn sleep off, and close other GPU apps.
+
+### Option 2: Kaggle
+
+No speeds have been measured on Kaggle yet. Limits can change, so check them in the notebook settings before relying on them.
+
+- **GPU:** choose T4, not P100. Kaggle's current PyTorch no longer supports the P100.
+- **Session limit:** reported as 12 hours for GPU sessions. The full set of runs will not fit in one session, so resuming from checkpoints is essential.
+- **Weekly GPU quota:** commonly reported as about 30 hours. Turn the GPU off while writing or debugging.
+- **Data:** attach CUB-200-2011 and its segmentation masks as a Kaggle Dataset. Check that an existing copy includes the masks, or upload our own.
+- **Code:** `data.py` and `splits/` must be uploaded too, so both machines use the same split.
+- **Checkpoints:** write them to `/kaggle/working` and save the notebook version, then attach that output to the next session to resume.
+- **Pretrained weights:** turn internet on in the notebook settings, or attach the weights as a dataset.
 
 ## Requirements
 
@@ -131,17 +150,19 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 |---|---|---|---|
 | A. Preprocessing | Raw RGB, global HE on L, CLAHE on L | 3 short | Does contrast enhancement help? |
 | B. Optimizer (Bonus 2) | AdamW and SGD with momentum, 4 learning rates each | 8 short | Which training recipe is best? |
-| C. Core, from scratch | Base, Attention | 2 long | How do the two required models compare? |
+| C. Core, from scratch (Bonus 3) | Learning rate check on Base, then Base, Attention and BiFPN | 3 short + 3 long | How do the two required models compare, and does BiFPN help the original U-Net? |
 | D. Backbones (Bonus 1) | 4 pretrained encoders with the Base decoder | 4 full | Which encoder is best? |
 | E. Decoders (Bonus 3) | Attention and BiFPN on the best encoder | 2 full | How do Base, Attention and BiFPN compare? |
 | F. Loss (Bonus 2) | Kendall uncertainty weighting | 1 full | Does automatic balancing beat fixed weights? |
 
+- **Learning rate check in C:** 3 learning rates on the scratch Base model. Stage B tunes a pretrained encoder, so its best rate may not suit training from scratch.
+- **Scratch BiFPN in C:** Bonus 3 asks for EfficientDet on the decoder side of the original U-Net, so it is also tested on the scratch encoder.
 - **Reused runs:** the Base decoder result for stage E comes from stage D. Stage F is compared with the matching fixed-weight run from D or E.
 - **Starting lengths:** short is 5 epochs, full is 15, from scratch is 40. Each epoch covers 3 augmented views of every training image.
-- **Total cost:** about 3.9 million training images, or roughly 12.5 hours of pure training at the measured speeds. Allow about 16 hours with validation, loading and checkpoints.
-- **Time per stage:** A and B about 1.4 h together, C about 8 h, D about 1.8 h, E about 0.8 h, F about 0.4 h. This assumes EfficientNet-B0 for A, B, E and F. Attention and BiFPN on a pretrained encoder were not timed.
-- **Schedule:** run C overnight (about 4 h per model) and the other stages in a second session. Save a resumable checkpoint every epoch.
-- **If time runs short:** cut augmentation views from 3 to 2 for every run, which saves about a third. Do not change it for only some runs.
+- **Total cost:** about 4.8 million training images, or roughly 18 hours of pure training at the laptop's measured speeds. Allow about 23 hours with validation, loading and checkpoints. Kaggle needs its own estimate after a speed test.
+- **Time per stage (laptop, pure training):** A and B about 1.4 h together, C about 13.5 h, D about 1.8 h, E about 0.8 h, F about 0.4 h. This assumes EfficientNet-B0 for A, B, E and F. Attention and BiFPN on a pretrained encoder were not timed. Scratch Base and BiFPN are assumed to run at the scratch Attention U-Net's speed.
+- **Schedule:** run A and B first, then split C over two nights on the laptop (about 4 h per model before overhead), or over several sessions on Kaggle. Save a resumable checkpoint every epoch.
+- **If time runs short:** skip the optional 3-seed repeats, then stage F. Cutting augmentation views from 3 to 2 saves about a third, but decide it before stage A because it must apply to every run.
 - **Preprocessing:** both enhancement methods work on the LAB lightness channel, so the test compares only global and local enhancement. Per-channel RGB equalization is shown as an illustration of colour distortion.
 
 ### Interpreting the results
@@ -176,8 +197,8 @@ The default view follows the guidelines: original class, predicted class and IoU
 
 - [ ] **1. Data:** repo files, `data.py`, notebook sections 2–4. *Done when splits are exact, masks contain only 0 and 1, and overlays line up.*
 - [ ] **2. Models:** encoders, decoders, losses, metrics. *Done when every combination outputs the correct shapes.*
-- [ ] **3. Training code:** training loop, experiment configs, demo. *Done when the smoke test passes on this PC and peak memory stays under 5 GB.*
-- [ ] **4. Training:** stages A–F on this PC. *Done when all checkpoints and result files are saved.*
+- [ ] **3. Training code:** training loop, experiment configs, demo. *Done when the training machine is chosen, the smoke test passes on it, an interrupted run resumes, and peak memory stays under 5 GB.*
+- [ ] **4. Training:** stages A–F on the chosen machine. *Done when all checkpoints and result files are saved.*
 - [ ] **5. Write-up:** conclusions, README, viva notes. *Done when the notebook runs top to bottom from saved checkpoints.*
 
 ## Publishing
