@@ -121,7 +121,7 @@ Every model has the same interface: encoder → bottleneck → classifier head, 
 
 **Encoders**
 - Full U-Net encoder from scratch, 64 to 1024 channels
-- Pretrained MobileNetV2, DenseNet-121, EfficientNet-B0 and ResNet-50
+- Pretrained MobileNetV2, DenseNet-121 and EfficientNet-B0
 
 **Classifier head**
 - Global average pooling, dropout, then a 200-class linear layer
@@ -139,14 +139,14 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 | A. Preprocessing | Raw RGB, global HE on L, CLAHE on L | 3 short | Does contrast enhancement help? |
 | B. Optimizer (Bonus 2) | AdamW and SGD with momentum, 4 learning rates each | 8 short | Which training recipe is best? |
 | C. Core, from scratch | Learning rate check on Base, then Base and Attention | 3 short + 2 full | How do the two required models compare? |
-| D. Backbones (Bonus 1) | 4 pretrained encoders with the Base decoder | 4 full | Which encoder is best? |
+| D. Backbones (Bonus 1) | 3 pretrained encoders with the Base decoder | 3 full | Which encoder is best? |
 | E. Decoders | Attention on the best encoder | 1 full | Do the gates also help a pretrained encoder? |
 | F. Loss (Bonus 2) | Kendall uncertainty weighting | 1 full | Does automatic balancing beat fixed weights? |
 
 - **Learning rate check in C:** 3 learning rates on the scratch Base model. Stage B tunes a pretrained encoder, so its best rate may not suit training from scratch.
 - **Reused runs:** the Base decoder result for stage E comes from stage D. Stage F is compared with the matching fixed-weight run from D or E.
 - **Lengths:** short is 5 epochs, full is 30, for scratch and pretrained models alike. Each epoch covers 3 augmented views of every training image.
-- **Total cost:** roughly 25 hours on the T4 (likely 17 to 35), estimated from the laptop speeds. The speed test in notebook section 6.9 replaces this estimate.
+- **Total cost:** roughly 23 hours on the T4 (likely 16 to 33), estimated from the laptop speeds. The speed test in notebook section 6.9 replaces this estimate.
 - **Schedule:** run A and B first, then split C over several Kaggle sessions, ideally one long model per session. Save a resumable checkpoint every epoch.
 - **If time runs short:** skip the optional 3-seed repeats, then stage F. Cutting augmentation views from 3 to 2 saves about a third, but decide it before stage A because it must apply to every run.
 - **Preprocessing:** both enhancement methods work on the LAB lightness channel, so the test compares only global and local enhancement. Per-channel RGB equalization is shown as an illustration of colour distortion.
