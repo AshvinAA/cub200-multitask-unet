@@ -1,0 +1,12 @@
+# Kaggle already has all of these. This file is for running the notebook on a PC.
+# On Windows, this installs the CPU version of PyTorch, which is enough for small tests and the demo.
+numpy
+pandas
+matplotlib
+opencv-python-headless
+torch
+torchvision
+
+# Needed only to open and run the notebook
+ipykernel
+nbconvert

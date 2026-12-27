@@ -1,0 +1,17 @@
+# Python environment and caches
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Trained weights are too large for git; they are kept as Kaggle outputs
+checkpoints/
+*.pt
+*.pth
+
+# Kaggle login files must never be committed
+kaggle.json
+access_token
+
+# Operating system files
+.DS_Store
+Thumbs.db
