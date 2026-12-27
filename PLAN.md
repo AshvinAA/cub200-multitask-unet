@@ -1,6 +1,6 @@
 # Project plan: cub200-multitask-unet
 
-One PyTorch model that segments a bird from its background and identifies which of 200 species it is, trained on CUB-200-2011. The project compares U-Net and Attention U-Net decoders, several pretrained encoders, and different training recipes under identical conditions.
+One PyTorch model that segments a bird from its background and identifies which of 200 species it is, trained on CUB-200-2011. The project compares U-Net and Attention U-Net decoders, several well-known encoders (all trained from scratch), and different training recipes under identical conditions.
 
 The main deliverable is a single notebook, trained on a Kaggle T4 GPU.
 
@@ -10,7 +10,6 @@ The main deliverable is a single notebook, trained on a Kaggle T4 GPU.
 
 | Decision | Why it matters | Working assumption |
 |---|---|---|
-| Faculty approval for pretrained encoders | Stages A, B, D, E and F use them | Approved. If not, rework those stages around the scratch U-Net |
 | Fresh repo or keep this one | The dataset makes the git history about 2.25 GB | Not decided. A fresh repo is recommended |
 
 Settled:
@@ -28,7 +27,7 @@ All training runs happen on Kaggle. No speeds have been measured there yet. Limi
 - **Data:** upload the repo's images, masks, CUB text files and `splits/` as one private Kaggle Dataset. This copy's masks are already checked.
 - **Paths:** the data, checkpoint and results folders are set in one config cell. Changing that cell is enough to run small tests or the demo on another PC.
 - **Checkpoints:** write them to `/kaggle/working` and save the notebook version, then attach that output to the next session to resume.
-- **Pretrained weights:** turn internet on in the notebook settings, or attach the weights as a dataset.
+- **No pretrained weights:** every model starts from random weights, so the notebook does not need internet.
 - **Consistency:** run every experiment on the T4, and record the PyTorch version with each result. Do not mix in runs from another GPU.
 
 ### Speed test before stage A
@@ -102,7 +101,7 @@ README.md, requirements.txt, .gitignore
 |---|---|
 | Split | 5,394 train / 600 validation / 5,794 test, with exactly 3 validation images per class |
 | Input | 256×256, aspect ratio kept, zero padded |
-| Batch size | 8 for scratch models, 16 for pretrained models |
+| Batch size | 8 for our own U-Net encoder, 16 for the backbone encoders |
 | Data loading | Each set read once into `uint8` arrays, then batched with Lab 8's `BatchLoader` |
 | Masks | Binarized at ≥128 before resizing, nearest-neighbour interpolation |
 | Augmentation | Train only, factor 3: flip, ±15° rotation, scale/crop, brightness, mild colour, small occlusions |
@@ -121,7 +120,7 @@ Every model has the same interface: encoder → bottleneck → classifier head, 
 
 **Encoders**
 - Full U-Net encoder from scratch, 64 to 1024 channels
-- Pretrained MobileNetV2, DenseNet-121 and EfficientNet-B0
+- MobileNetV2, DenseNet-121 and EfficientNet-B0 architectures from torchvision, with random starting weights
 
 **Classifier head**
 - Global average pooling, dropout, then a 200-class linear layer
@@ -138,14 +137,14 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 |---|---|---|---|
 | A. Preprocessing | Raw RGB, global HE on L, CLAHE on L | 3 short | Does contrast enhancement help? |
 | B. Optimizer (Bonus 2) | AdamW and SGD with momentum, 4 learning rates each | 8 short | Which training recipe is best? |
-| C. Core, from scratch | Learning rate check on Base, then Base and Attention | 3 short + 2 full | How do the two required models compare? |
-| D. Backbones (Bonus 1) | 3 pretrained encoders with the Base decoder | 3 full | Which encoder is best? |
-| E. Decoders | Attention on the best encoder | 1 full | Do the gates also help a pretrained encoder? |
+| C. Core | Learning rate check on Base, then Base and Attention | 3 short + 2 full | How do the two required models compare? |
+| D. Backbones (Bonus 1) | 3 backbone encoders with the Base decoder | 3 full | Which encoder is best? |
+| E. Decoders | Attention on the best encoder | 1 full | Do the gates also help a backbone encoder? |
 | F. Loss (Bonus 2) | Kendall uncertainty weighting | 1 full | Does automatic balancing beat fixed weights? |
 
-- **Learning rate check in C:** 3 learning rates on the scratch Base model. Stage B tunes a pretrained encoder, so its best rate may not suit training from scratch.
+- **Learning rate check in C:** 3 learning rates on the Base U-Net. Stage B tunes EfficientNet-B0, which is much smaller and uses a larger batch, so its best rate may not suit the U-Net.
 - **Reused runs:** the Base decoder result for stage E comes from stage D. Stage F is compared with the matching fixed-weight run from D or E.
-- **Lengths:** short is 5 epochs, full is 30, for scratch and pretrained models alike. Each epoch covers 3 augmented views of every training image.
+- **Lengths:** short is 5 epochs, full is 30 for every final model. Each epoch covers 3 augmented views of every training image.
 - **Total cost:** roughly 23 hours on the T4 (likely 16 to 33), estimated from the laptop speeds. The speed test in notebook section 6.9 replaces this estimate.
 - **Schedule:** run A and B first, then split C over several Kaggle sessions, ideally one long model per session. Save a resumable checkpoint every epoch.
 - **If time runs short:** skip the optional 3-seed repeats, then stage F. Cutting augmentation views from 3 to 2 saves about a third, but decide it before stage A because it must apply to every run.
@@ -156,8 +155,7 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 - With 600 validation images, a top-1 gap under about 2–3 points could be noise. If time allows, stage E is repeated with 3 seeds.
 - Attention gates sit in the decoder, so they are expected to affect mIoU more than classification.
 - The Kendall total loss can become negative. Compare metrics, not total loss.
-- Scratch and pretrained models are reported as separate groups because the pretrained ones have already learned from ImageNet.
-- ImageNet overlaps with some CUB images, which can flatter pretrained results. The README will say so.
+- All models start from random weights. The backbones may not be fully trained after 30 epochs, so check whether their curves are still rising.
 
 ## Notebook sections
 

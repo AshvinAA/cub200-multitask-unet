@@ -7,8 +7,8 @@
 ## Phase 0: Setup
 - Add `.gitignore`, `requirements.txt` and a CPU Python environment (with `uv`) on this PC for small tests.
 - Upload the images, masks and CUB text files as a private Kaggle Dataset.
-- Create the Kaggle notebook, attach the dataset, turn internet on and select T4.
-- You confirm: faculty approval for pretrained encoders (needed before Phase 4), and a fresh repo or this one.
+- Create the Kaggle notebook, attach the dataset and select T4.
+- You confirm: a fresh repo or this one.
 - Image size is settled at 256 px.
 - **Done when** the Kaggle notebook opens an image and its mask, PyTorch detects the T4, and the data, checkpoint and results folders are set in one config cell.
 
@@ -20,7 +20,7 @@
 
 ## Phase 2: Models
 - Build the two required models first: the scratch U-Net encoder and classifier head with the Base decoder, then with the Attention decoder.
-- Then add 3 pretrained encoders for bonus task 1. Bonus task 3 (BiFPN) is skipped.
+- Then add 3 backbone encoders (no pretrained weights) for bonus task 1. Bonus task 3 (BiFPN) is skipped.
 - **Done when** every encoder and decoder pair gives a 1-channel full-size mask and 200 class scores.
 
 ## Phase 3: Training code and demo
@@ -33,7 +33,7 @@
 - Run every experiment on the T4, split across sessions. Save a checkpoint every epoch and attach the last output to resume.
 - **A and B:** 3 preprocessing runs, then 8 optimizer and learning rate runs, all on EfficientNet-B0.
 - **C:** short learning rate check for scratch models, then scratch Base and Attention.
-- **D, E and F:** 3 pretrained encoders, then Attention on the best one, then Kendall loss weighting.
+- **D, E and F:** 3 backbone encoders, then Attention on the best one, then Kendall loss weighting.
 - **Done when** every run has a checkpoint and a metrics file, with all choices made on validation data only.
 
 ## Phase 5: Results and viva
