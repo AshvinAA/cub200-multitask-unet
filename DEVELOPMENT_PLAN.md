@@ -13,7 +13,7 @@
 - **Done when** the Kaggle notebook opens an image and its mask, PyTorch detects the T4, and the data, checkpoint and results folders are set in one config cell.
 
 ## Phase 1: Data
-- Write the dataset class in the notebook (loading, masks at ≥128, padding, augmentation).
+- Write `read_data` and the batch loader in the notebook, in the Lab 8 style (loading, masks at ≥128, padding, augmentation).
 - Save the 5,394 / 600 / 5,794 split and add it to the Kaggle Dataset.
 - Write notebook sections 1–4: setup, class distribution, 3×3 overlay grid, preprocessing and augmentation previews.
 - **Done when** there are 3 validation images per class, masks hold only 0 and 1, and overlays line up.

@@ -34,7 +34,7 @@ All training runs happen on Kaggle. No speeds have been measured there yet. Limi
 ### Speed test before stage A
 
 - Time the scratch Attention U-Net and EfficientNet-B0 + Base, including data loading and CLAHE.
-- Set the number of loading workers from the CPU cores Kaggle provides.
+- Time `read_data` and the batch loader separately, since loading runs in the main process.
 - Use the default memory layout and leave `cudnn.benchmark` off unless the test shows a clear gain.
 - Use the result to estimate total hours, then decide whether anything must be cut.
 
@@ -91,7 +91,8 @@ checkpoints/                       not in git
 README.md, requirements.txt, .gitignore
 ```
 
-- **All code is in the notebook,** including the dataset class and augmentation. Parallel data loading works this way on Kaggle's Linux machines. On Windows, set the number of workers to 0 for small tests or the demo.
+- **All code is in the notebook,** including the batch loader and augmentation.
+- **Code follows the CSE428 lab notebooks** wherever a lab covers the same step: `skimage` for images, `read_data` and `BatchLoader` from Lab 8, and the Lab 8 U-Net blocks, losses and training loop. OpenCV is used only for augmentation, for speed.
 - **Each experiment is one named config.** If a finished checkpoint exists, the notebook loads it instead of retraining. Interrupted runs resume.
 - **`SMOKE_TEST`** runs every experiment on a few images for one epoch, to expose errors before the long runs.
 
@@ -100,9 +101,9 @@ README.md, requirements.txt, .gitignore
 | Item | Choice |
 |---|---|
 | Split | 5,394 train / 600 validation / 5,794 test, with exactly 3 validation images per class |
-| Input | 256×256, aspect ratio kept, padded |
+| Input | 256×256, aspect ratio kept, zero padded |
 | Batch size | 8 for scratch models, 16 for pretrained models |
-| Data loading | Worker count set by the speed test, pinned memory |
+| Data loading | Each set read once into `uint8` arrays, then batched with Lab 8's `BatchLoader` |
 | Masks | Binarized at ≥128 before resizing, nearest-neighbour interpolation |
 | Augmentation | Train only, factor 3: flip, ±15° rotation, scale/crop, brightness, mild colour, small occlusions |
 | Loss | (BCE + Dice) + cross-entropy with label smoothing |
