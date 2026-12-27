@@ -4,7 +4,7 @@ One PyTorch model that segments a bird from its background and identifies which 
 
 The main deliverable is a single notebook, trained on a Kaggle T4 GPU.
 
-**Status:** planning. No model code has been written yet.
+**Status:** the data (Phase 1) and model (Phase 2) code is in the notebook. Nothing has been trained yet.
 
 ## Open decisions
 
