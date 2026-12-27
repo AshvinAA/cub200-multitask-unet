@@ -20,7 +20,7 @@
 
 ## Phase 2: Models
 - Build the two required models first: the scratch U-Net encoder and classifier head with the Base decoder, then with the Attention decoder.
-- Then add the BiFPN decoder and 4 pretrained encoders for the bonus tasks.
+- Then add 4 pretrained encoders for bonus task 1. Bonus task 3 (BiFPN) is skipped.
 - **Done when** every encoder and decoder pair gives a 1-channel full-size mask and 200 class scores.
 
 ## Phase 3: Training code and demo
@@ -29,11 +29,11 @@
 - Run `SMOKE_TEST` and a short speed test on the T4, then **estimate total hours against the weekly quota** and decide on any cuts.
 - **Done when**, on the T4, a model overfits 20 images, `SMOKE_TEST` passes, a run resumes in a new session, and peak memory stays under 14 GB.
 
-## Phase 4: Experiments (not yet timed on the T4; the laptop estimate was about 23 hours)
+## Phase 4: Experiments (not yet timed on the T4; the estimate is about 25 hours)
 - Run every experiment on the T4, split across sessions. Save a checkpoint every epoch and attach the last output to resume.
 - **A and B:** 3 preprocessing runs, then 8 optimizer and learning rate runs, all on EfficientNet-B0.
-- **C:** short learning rate check for scratch models, then scratch Base, Attention and BiFPN (Bonus 3).
-- **D, E and F:** 4 pretrained encoders, then Attention and BiFPN on the best one, then Kendall loss weighting.
+- **C:** short learning rate check for scratch models, then scratch Base and Attention.
+- **D, E and F:** 4 pretrained encoders, then Attention on the best one, then Kendall loss weighting.
 - **Done when** every run has a checkpoint and a metrics file, with all choices made on validation data only.
 
 ## Phase 5: Results and viva

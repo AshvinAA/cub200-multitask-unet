@@ -1,10 +1,10 @@
 # Project plan: cub200-multitask-unet
 
-One PyTorch model that segments a bird from its background and identifies which of 200 species it is, trained on CUB-200-2011. The project compares U-Net, Attention U-Net and BiFPN decoders, several pretrained encoders, and different training recipes under identical conditions.
+One PyTorch model that segments a bird from its background and identifies which of 200 species it is, trained on CUB-200-2011. The project compares U-Net and Attention U-Net decoders, several pretrained encoders, and different training recipes under identical conditions.
 
 The main deliverable is a single notebook, trained on a Kaggle T4 GPU.
 
-**Status:** the data code (Phase 1), the Base U-Net and the Attention U-Net (Phase 2) are in the main notebook. The bonus models are kept in `notebooks/phase2_later.ipynb` for later. Nothing has been trained yet.
+**Status:** all code is in the main notebook (data, models, training, bonus 1 and 2, test results, demo). Nothing has been trained yet. Bonus 3 (EfficientDet) is skipped; its earlier code is kept in `notebooks/phase2_later.ipynb`.
 
 ## Open decisions
 
@@ -66,7 +66,7 @@ The scratch Attention U-Net used about 2.8 GB at batch 8, so it fits easily in t
 | Demo | Prediction for any image index, in the required three-panel format |
 | Bonus 1 | Compare at least 3 established classifier architectures |
 | Bonus 2 | Hyperparameter study: optimizers across learning rates, plus loss weighting |
-| Bonus 3 | EfficientDet-style BiFPN decoder |
+| Bonus 3 | EfficientDet-style BiFPN decoder. **Skipped** |
 
 Marks: demonstration 6%, viva 6%, presentation 2%, attendance 1%. Code must be simple enough to explain line by line.
 
@@ -109,7 +109,7 @@ README.md, requirements.txt, .gitignore
 | Loss | (BCE + Dice) + cross-entropy with label smoothing |
 | Training | Mixed precision, default memory layout, warmup + cosine schedule, fixed number of epochs |
 | Best checkpoint | Highest average of validation mIoU and top-1 |
-| Headline mIoU | Bird IoU per image, averaged. Two-class mIoU is also logged |
+| Headline mIoU | Bird IoU per image, averaged (as in Lab 8) |
 
 - All choices are made on the validation set. The test set is used only for the final results table.
 - Colour changes stay mild because plumage colour identifies species.
@@ -129,7 +129,6 @@ Every model has the same interface: encoder → bottleneck → classifier head, 
 **Decoders**
 - **Base:** standard U-Net skip connections
 - **Attention:** an additive attention gate on each skip connection, driven by the coarser decoder features
-- **BiFPN:** 64 channels, 2 repeated layers, fast normalized fusion, then upsampling to a full-size mask
 
 ## Experiments
 
@@ -139,17 +138,15 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 |---|---|---|---|
 | A. Preprocessing | Raw RGB, global HE on L, CLAHE on L | 3 short | Does contrast enhancement help? |
 | B. Optimizer (Bonus 2) | AdamW and SGD with momentum, 4 learning rates each | 8 short | Which training recipe is best? |
-| C. Core, from scratch (Bonus 3) | Learning rate check on Base, then Base, Attention and BiFPN | 3 short + 3 long | How do the two required models compare, and does BiFPN help the original U-Net? |
+| C. Core, from scratch | Learning rate check on Base, then Base and Attention | 3 short + 2 full | How do the two required models compare? |
 | D. Backbones (Bonus 1) | 4 pretrained encoders with the Base decoder | 4 full | Which encoder is best? |
-| E. Decoders (Bonus 3) | Attention and BiFPN on the best encoder | 2 full | How do Base, Attention and BiFPN compare? |
+| E. Decoders | Attention on the best encoder | 1 full | Do the gates also help a pretrained encoder? |
 | F. Loss (Bonus 2) | Kendall uncertainty weighting | 1 full | Does automatic balancing beat fixed weights? |
 
 - **Learning rate check in C:** 3 learning rates on the scratch Base model. Stage B tunes a pretrained encoder, so its best rate may not suit training from scratch.
-- **Scratch BiFPN in C:** Bonus 3 asks for EfficientDet on the decoder side of the original U-Net, so it is also tested on the scratch encoder.
 - **Reused runs:** the Base decoder result for stage E comes from stage D. Stage F is compared with the matching fixed-weight run from D or E.
-- **Starting lengths:** short is 5 epochs, full is 15, from scratch is 40. Each epoch covers 3 augmented views of every training image.
-- **Total cost:** about 4.8 million training images, or roughly 18 hours of pure training at the laptop's measured speeds, and about 23 hours with validation, loading and checkpoints. The T4 estimate comes from the speed test. Compare it with the weekly quota before stage A.
-- **Time per stage (laptop reference, pure training):** A and B about 1.4 h together, C about 13.5 h, D about 1.8 h, E about 0.8 h, F about 0.4 h. This assumes EfficientNet-B0 for A, B, E and F. Attention and BiFPN on a pretrained encoder were not timed. Scratch Base and BiFPN are assumed to run at the scratch Attention U-Net's speed.
+- **Lengths:** short is 5 epochs, full is 30, for scratch and pretrained models alike. Each epoch covers 3 augmented views of every training image.
+- **Total cost:** roughly 25 hours on the T4 (likely 17 to 35), estimated from the laptop speeds. The speed test in notebook section 6.9 replaces this estimate.
 - **Schedule:** run A and B first, then split C over several Kaggle sessions, ideally one long model per session. Save a resumable checkpoint every epoch.
 - **If time runs short:** skip the optional 3-seed repeats, then stage F. Cutting augmentation views from 3 to 2 saves about a third, but decide it before stage A because it must apply to every run.
 - **Preprocessing:** both enhancement methods work on the LAB lightness channel, so the test compares only global and local enhancement. Per-channel RGB equalization is shown as an illustration of colour distortion.
@@ -159,7 +156,7 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 - With 600 validation images, a top-1 gap under about 2–3 points could be noise. If time allows, stage E is repeated with 3 seeds.
 - Attention gates sit in the decoder, so they are expected to affect mIoU more than classification.
 - The Kendall total loss can become negative. Compare metrics, not total loss.
-- Scratch and pretrained models are reported as separate groups because their training lengths differ.
+- Scratch and pretrained models are reported as separate groups because the pretrained ones have already learned from ImageNet.
 - ImageNet overlaps with some CUB images, which can flatter pretrained results. The README will say so.
 
 ## Notebook sections
