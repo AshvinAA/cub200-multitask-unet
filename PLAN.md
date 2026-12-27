@@ -4,7 +4,7 @@ One PyTorch model that segments a bird from its background and identifies which 
 
 The main deliverable is a single notebook, trained on a Kaggle T4 GPU.
 
-**Status:** the data (Phase 1) and model (Phase 2) code is in the notebook. Nothing has been trained yet.
+**Status:** the data code (Phase 1) and the Base U-Net (start of Phase 2) are in the main notebook. The Attention U-Net and bonus models are kept in `notebooks/phase2_later.ipynb` for later. Nothing has been trained yet.
 
 ## Open decisions
 
