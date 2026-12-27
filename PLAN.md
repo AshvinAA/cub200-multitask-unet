@@ -2,7 +2,7 @@
 
 One PyTorch model that segments a bird from its background and identifies which of 200 species it is, trained on CUB-200-2011. The project compares U-Net, Attention U-Net and BiFPN decoders, several pretrained encoders, and different training recipes under identical conditions.
 
-The main deliverable is a single notebook. It will be trained on either an RTX 3060 laptop (6 GB) or Kaggle. That choice is still open, so the code must run on both.
+The main deliverable is a single notebook, trained on a Kaggle T4 GPU.
 
 **Status:** planning. No model code has been written yet.
 
@@ -11,30 +11,36 @@ The main deliverable is a single notebook. It will be trained on either an RTX 3
 | Decision | Why it matters | Working assumption |
 |---|---|---|
 | Faculty approval for pretrained encoders | Stages A, B, D, E and F use them | Approved. If not, rework those stages around the scratch U-Net |
-| Training machine: RTX 3060 laptop or Kaggle | Sets the running time, file paths and how long runs are split up | Not decided. Choose after the smoke test and a short speed test, before stage A |
 | Fresh repo or keep this one | The dataset makes the git history about 2.25 GB | Not decided. A fresh repo is recommended |
 
-Image size is settled at 256 px for every run, on either machine, and must not change after stage A starts.
+Settled:
 
-## Training machine options
+- **Training machine:** Kaggle T4 for every run.
+- **Image size:** 256 px for every run. It must not change after stage A starts.
 
-- **Same settings on both:** image size, batch sizes and epochs do not depend on the machine.
-- **One machine for all runs:** do not switch partway through a comparison, because library versions and speeds differ.
-- **Paths:** the data, checkpoint and results folders are set in one config cell, so nothing else changes between machines.
+## Training machine: Kaggle T4
 
-### Option 1: RTX 3060 laptop
+All training runs happen on Kaggle. No speeds have been measured there yet. Limits can change, so check them in the notebook settings before relying on them.
 
-| Part | Detail |
-|---|---|
-| GPU | NVIDIA RTX 3060 Laptop, 6 GB VRAM |
-| CPU | AMD Ryzen 7 4800H, 8 cores / 16 threads |
-| RAM | 24 GB |
-| Free disk | About 289 GB on C:, 737 GB on D: |
-| OS | Windows 10 |
-| Python | 3.12.10, PyTorch 2.14.1 with CUDA 13.0 (GPU detected) |
-| Still to install | `opencv-python` (CLAHE), `notebook` |
+- **GPU:** choose T4, not P100. Kaggle's current PyTorch no longer supports the P100. If the option gives two T4s, each run still uses one GPU.
+- **Session limit:** reported as 12 hours for GPU sessions. The full set of runs will not fit in one session, so resuming from checkpoints is essential.
+- **Weekly GPU quota:** commonly reported as about 30 hours. Turn the GPU off while writing or debugging.
+- **Data:** upload the repo's images, masks, CUB text files and `splits/` as one private Kaggle Dataset. This copy's masks are already checked.
+- **Paths:** the data, checkpoint and results folders are set in one config cell. Changing that cell is enough to run small tests or the demo on another PC.
+- **Checkpoints:** write them to `/kaggle/working` and save the notebook version, then attach that output to the next session to resume.
+- **Pretrained weights:** turn internet on in the notebook settings, or attach the weights as a dataset.
+- **Consistency:** run every experiment on the T4, and record the PyTorch version with each result. Do not mix in runs from another GPU.
 
-Speeds measured on the laptop with synthetic batches: 256 px, mixed precision, full forward and backward pass.
+### Speed test before stage A
+
+- Time the scratch Attention U-Net and EfficientNet-B0 + Base, including data loading and CLAHE.
+- Set the number of loading workers from the CPU cores Kaggle provides.
+- Use the default memory layout and leave `cudnn.benchmark` off unless the test shows a clear gain.
+- Use the result to estimate total hours, then decide whether anything must be cut.
+
+### Reference: laptop speeds
+
+Measured on an RTX 3060 Laptop (6 GB) with synthetic batches: 256 px, mixed precision, full forward and backward pass. They give a rough sense of cost only and do not predict T4 speed.
 
 | Model | Batch size | Images per second |
 |---|---|---|
@@ -44,24 +50,7 @@ Speeds measured on the laptop with synthetic batches: 256 px, mixed precision, f
 | ResNet-50 + Base decoder | 16 | 125 |
 | DenseNet-121 + Base decoder | 16 | 116 |
 
-- **Memory:** the scratch Attention U-Net used about 2.8 GB at batch 8, so it fits with room to spare.
-- **Do not use `channels_last`.** It made training about 4 times slower on this GPU.
-- **Leave `cudnn.benchmark` off.** It added about 30 seconds of startup and no speed.
-- **Data loading:** 4 workers loaded and augmented about 430 images per second, so loading is not the bottleneck. CLAHE was not included in that test.
-- **Python version:** plain `py` starts 3.14 on the laptop. Select the 3.12 kernel in the notebook.
-- **Long runs:** keep the laptop plugged in and ventilated, turn sleep off, and close other GPU apps.
-
-### Option 2: Kaggle
-
-No speeds have been measured on Kaggle yet. Limits can change, so check them in the notebook settings before relying on them.
-
-- **GPU:** choose T4, not P100. Kaggle's current PyTorch no longer supports the P100.
-- **Session limit:** reported as 12 hours for GPU sessions. The full set of runs will not fit in one session, so resuming from checkpoints is essential.
-- **Weekly GPU quota:** commonly reported as about 30 hours. Turn the GPU off while writing or debugging.
-- **Data:** attach CUB-200-2011 and its segmentation masks as a Kaggle Dataset. Check that an existing copy includes the masks, or upload our own.
-- **Code:** `data.py` and `splits/` must be uploaded too, so both machines use the same split.
-- **Checkpoints:** write them to `/kaggle/working` and save the notebook version, then attach that output to the next session to resume.
-- **Pretrained weights:** turn internet on in the notebook settings, or attach the weights as a dataset.
+The scratch Attention U-Net used about 2.8 GB at batch 8, so it fits easily in the T4's 16 GB.
 
 ## Requirements
 
@@ -95,15 +84,14 @@ Checked across all 11,788 image and mask pairs:
 ## Repository layout
 
 ```
-notebooks/cub200_multitask.ipynb   main notebook: story, models, training, results, demo
-data.py                            Dataset and augmentation only
+notebooks/cub200_multitask.ipynb   main notebook: story, data, models, training, results, demo
 splits/                            saved train/val/test ids
 results/                           one metrics file per run, plus figures
 checkpoints/                       not in git
 README.md, requirements.txt, .gitignore
 ```
 
-- **`data.py` is separate** because PyTorch's parallel data loading on Windows fails for dataset classes defined inside a notebook. Everything else stays in the notebook.
+- **All code is in the notebook,** including the dataset class and augmentation. Parallel data loading works this way on Kaggle's Linux machines. On Windows, set the number of workers to 0 for small tests or the demo.
 - **Each experiment is one named config.** If a finished checkpoint exists, the notebook loads it instead of retraining. Interrupted runs resume.
 - **`SMOKE_TEST`** runs every experiment on a few images for one epoch, to expose errors before the long runs.
 
@@ -114,7 +102,7 @@ README.md, requirements.txt, .gitignore
 | Split | 5,394 train / 600 validation / 5,794 test, with exactly 3 validation images per class |
 | Input | 256×256, aspect ratio kept, padded |
 | Batch size | 8 for scratch models, 16 for pretrained models |
-| Data loading | 4 workers, pinned memory |
+| Data loading | Worker count set by the speed test, pinned memory |
 | Masks | Binarized at ≥128 before resizing, nearest-neighbour interpolation |
 | Augmentation | Train only, factor 3: flip, ±15° rotation, scale/crop, brightness, mild colour, small occlusions |
 | Loss | (BCE + Dice) + cross-entropy with label smoothing |
@@ -159,9 +147,9 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 - **Scratch BiFPN in C:** Bonus 3 asks for EfficientDet on the decoder side of the original U-Net, so it is also tested on the scratch encoder.
 - **Reused runs:** the Base decoder result for stage E comes from stage D. Stage F is compared with the matching fixed-weight run from D or E.
 - **Starting lengths:** short is 5 epochs, full is 15, from scratch is 40. Each epoch covers 3 augmented views of every training image.
-- **Total cost:** about 4.8 million training images, or roughly 18 hours of pure training at the laptop's measured speeds. Allow about 23 hours with validation, loading and checkpoints. Kaggle needs its own estimate after a speed test.
-- **Time per stage (laptop, pure training):** A and B about 1.4 h together, C about 13.5 h, D about 1.8 h, E about 0.8 h, F about 0.4 h. This assumes EfficientNet-B0 for A, B, E and F. Attention and BiFPN on a pretrained encoder were not timed. Scratch Base and BiFPN are assumed to run at the scratch Attention U-Net's speed.
-- **Schedule:** run A and B first, then split C over two nights on the laptop (about 4 h per model before overhead), or over several sessions on Kaggle. Save a resumable checkpoint every epoch.
+- **Total cost:** about 4.8 million training images, or roughly 18 hours of pure training at the laptop's measured speeds, and about 23 hours with validation, loading and checkpoints. The T4 estimate comes from the speed test. Compare it with the weekly quota before stage A.
+- **Time per stage (laptop reference, pure training):** A and B about 1.4 h together, C about 13.5 h, D about 1.8 h, E about 0.8 h, F about 0.4 h. This assumes EfficientNet-B0 for A, B, E and F. Attention and BiFPN on a pretrained encoder were not timed. Scratch Base and BiFPN are assumed to run at the scratch Attention U-Net's speed.
+- **Schedule:** run A and B first, then split C over several Kaggle sessions, ideally one long model per session. Save a resumable checkpoint every epoch.
 - **If time runs short:** skip the optional 3-seed repeats, then stage F. Cutting augmentation views from 3 to 2 saves about a third, but decide it before stage A because it must apply to every run.
 - **Preprocessing:** both enhancement methods work on the LAB lightness channel, so the test compares only global and local enhancement. Per-channel RGB equalization is shown as an illustration of colour distortion.
 
@@ -195,10 +183,10 @@ The default view follows the guidelines: original class, predicted class and IoU
 
 ## Milestones
 
-- [ ] **1. Data:** repo files, `data.py`, notebook sections 2–4. *Done when splits are exact, masks contain only 0 and 1, and overlays line up.*
+- [ ] **1. Data:** repo files, Kaggle Dataset, notebook sections 2–4. *Done when the notebook reads the data on Kaggle, splits are exact, masks contain only 0 and 1, and overlays line up.*
 - [ ] **2. Models:** encoders, decoders, losses, metrics. *Done when every combination outputs the correct shapes.*
-- [ ] **3. Training code:** training loop, experiment configs, demo. *Done when the training machine is chosen, the smoke test passes on it, an interrupted run resumes, and peak memory stays under 5 GB.*
-- [ ] **4. Training:** stages A–F on the chosen machine. *Done when all checkpoints and result files are saved.*
+- [ ] **3. Training code:** training loop, experiment configs, demo. *Done when the smoke test passes on the T4, a run resumes in a new Kaggle session, peak memory stays under 14 GB, and the speed test gives a time estimate.*
+- [ ] **4. Training:** stages A–F on the Kaggle T4. *Done when all checkpoints and result files are saved.*
 - [ ] **5. Write-up:** conclusions, README, viva notes. *Done when the notebook runs top to bottom from saved checkpoints.*
 
 ## Publishing
