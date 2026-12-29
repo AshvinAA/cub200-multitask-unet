@@ -33,7 +33,7 @@
 - Run every experiment on the T4, split across sessions. Save a checkpoint every epoch and attach the last output to resume.
 - **A and B:** 3 preprocessing runs, then 8 optimizer and learning rate runs, all on EfficientNet-B0.
 - **C:** short learning rate check for scratch models, then scratch Base and Attention.
-- **D, E and F:** 3 backbone encoders, then Attention on the best one, then Kendall loss weighting.
+- **D:** 3 backbone encoders.
 - **Done when** every run has a checkpoint and a metrics file, with all choices made on validation data only.
 
 ## Phase 5: Results and viva

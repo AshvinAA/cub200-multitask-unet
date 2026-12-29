@@ -64,7 +64,7 @@ The scratch Attention U-Net used about 2.8 GB at batch 8, so it fits easily in t
 | Figures | Training and validation loss curves, confusion matrix heatmap |
 | Demo | Prediction for any image index, in the required three-panel format |
 | Bonus 1 | Compare at least 3 established classifier architectures |
-| Bonus 2 | Hyperparameter study: optimizers across learning rates, plus loss weighting |
+| Bonus 2 | Hyperparameter study: optimizers across learning rates |
 | Bonus 3 | EfficientDet-style BiFPN decoder. **Skipped** |
 
 Marks: demonstration 6%, viva 6%, presentation 2%, attendance 1%. Code must be simple enough to explain line by line.
@@ -139,22 +139,18 @@ Stages run in this order. Preprocessing and optimizer come first because their w
 | B. Optimizer (Bonus 2) | AdamW and SGD with momentum, 4 learning rates each | 8 short | Which training recipe is best? |
 | C. Core | Learning rate check on Base, then Base and Attention | 3 short + 2 full | How do the two required models compare? |
 | D. Backbones (Bonus 1) | 3 backbone encoders with the Base decoder | 3 full | Which encoder is best? |
-| E. Decoders | Attention on the best encoder | 1 full | Do the gates also help a backbone encoder? |
-| F. Loss (Bonus 2) | Kendall uncertainty weighting | 1 full | Does automatic balancing beat fixed weights? |
 
 - **Learning rate check in C:** 3 learning rates on the Base U-Net. Stage B tunes EfficientNet-B0, which is much smaller and uses a larger batch, so its best rate may not suit the U-Net.
-- **Reused runs:** the Base decoder result for stage E comes from stage D. Stage F is compared with the matching fixed-weight run from D or E.
 - **Lengths:** short is 5 epochs, full is 30 for every final model. Each epoch covers 3 augmented views of every training image.
 - **Total cost:** roughly 23 hours on the T4 (likely 16 to 33), estimated from the laptop speeds. The speed test in notebook section 6.9 replaces this estimate.
 - **Schedule:** run A and B first, then split C over several Kaggle sessions, ideally one long model per session. Save a resumable checkpoint every epoch.
-- **If time runs short:** skip the optional 3-seed repeats, then stage F. Cutting augmentation views from 3 to 2 saves about a third, but decide it before stage A because it must apply to every run.
+- **If time runs short:** skip the optional 3-seed repeats. Cutting augmentation views from 3 to 2 saves about a third, but decide it before stage A because it must apply to every run.
 - **Preprocessing:** both enhancement methods work on the LAB lightness channel, so the test compares only global and local enhancement. Per-channel RGB equalization is shown as an illustration of colour distortion.
 
 ### Interpreting the results
 
-- With 600 validation images, a top-1 gap under about 2–3 points could be noise. If time allows, stage E is repeated with 3 seeds.
+- With 600 validation images, a top-1 gap under about 2–3 points could be noise. If time allows, stage C is repeated with 3 seeds.
 - Attention gates sit in the decoder, so they are expected to affect mIoU more than classification.
-- The Kendall total loss can become negative. Compare metrics, not total loss.
 - All models start from random weights. The backbones may not be fully trained after 30 epochs, so check whether their curves are still rising.
 
 ## Notebook sections
@@ -198,4 +194,3 @@ The default view follows the guidelines: original class, predicted class and IoU
 - [Attention U-Net](https://arxiv.org/abs/1804.03999)
 - [EfficientDet (BiFPN)](https://arxiv.org/abs/1911.09070)
 - [EfficientNet](https://arxiv.org/abs/1905.11946)
-- [Multi-task uncertainty weighting (Kendall et al.)](https://arxiv.org/abs/1705.07115)
