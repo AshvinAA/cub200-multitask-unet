@@ -1,45 +1,31 @@
 # CUB-200 Multitask U-Net
 
-Bird segmentation and species classification with a single PyTorch model, trained from scratch on [CUB-200-2011](https://www.vision.caltech.edu/datasets/cub_200_2011/).
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
+![Dataset](https://img.shields.io/badge/Dataset-CUB--200--2011-2E7D32)
 
-## Contents
+One PyTorch model that outlines the bird in a photo and identifies which of 200 species it is. It is trained from scratch on [CUB-200-2011](https://www.vision.caltech.edu/datasets/cub_200_2011/), without pretrained weights.
 
-- [Description](#description)
-- [Features](#features)
-- [Results](#results)
-- [Installation](#installation)
-- [Usage](#usage)
-- [How it works](#how-it-works)
-- [Project structure](#project-structure)
-- [Limitations](#limitations)
-- [Contributing](#contributing)
-- [License](#license)
-- [Contact](#contact)
-- [Acknowledgements](#acknowledgements)
+![Input photos, with the predicted mask in red and the predicted species](assets/predictions.jpg)
 
-## Description
+*Base U-Net predictions on photos from outside the dataset. The predicted mask is in red, with the predicted species and confidence at the top. [Photo credits](examples/CREDITS.md)*
 
-Given one photo of a bird, the model returns two outputs:
+**[Results](#results) · [Installation](#installation) · [Usage](#usage) · [Architecture](#architecture) · [Experiments](#experiments) · [Contributing](#contributing)**
 
-1. **Segmentation:** a mask of the pixels that belong to the bird.
-2. **Classification:** which of 200 species the bird is.
+## Overview
 
-Both outputs share one encoder and are trained together. The project compares a Base U-Net with an Attention U-Net, then swaps in three well-known encoders under the same training setup. No pretrained weights are used.
+Segmentation and fine-grained classification share one encoder and are trained together. This repository compares a U-Net with an Attention U-Net, then replaces the encoder with three established networks under the same protocol.
 
-This is a course project for CSE428. All of the code is in one notebook, [`notebooks/CSE428_Project.ipynb`](notebooks/CSE428_Project.ipynb), which also contains the saved outputs and figures.
-
-## Features
-
-- **Two tasks, one model:** a U-Net decoder for the mask and a small classifier on the bottleneck.
-- **Five trained models:** Base U-Net, Attention U-Net, and U-Nets with MobileNetV2, DenseNet-121 and EfficientNet-B0 encoders.
-- **Recorded experiments:** contrast enhancement, optimizer and learning rate, decoder, and encoder comparisons, with one JSON file per run.
-- **Resumable training:** a checkpoint is saved after every epoch, so training can span several Kaggle sessions.
-- **Evaluation:** mIoU, Dice, top-1, top-5, macro precision, recall and F1, confusion matrices, and failure cases.
-- **Demo mode:** predictions on dataset images or your own photos, without training. A CPU is enough.
+- **Two tasks, one model:** a U-Net decoder for the mask and a lightweight classifier on the bottleneck
+- **Five trained models:** Base U-Net, Attention U-Net, and MobileNetV2, DenseNet-121 and EfficientNet-B0 encoders
+- **Recorded experiments:** the settings and per-epoch history of every run in the main notebook are saved as JSON
+- **Resumable training:** a checkpoint after every epoch, for GPU sessions with a time limit
+- **Detailed evaluation:** mIoU, Dice, top-1, top-5, macro precision, recall and F1, confusion matrices and failure cases
+- **Inference on any photo:** runs on a CPU
 
 ## Results
 
-Scores on the official test set of 5,794 images. Each model was trained once, for 30 epochs, from random weights.
+Official test set of 5,794 images. Each model was trained once, for 30 epochs.
 
 | Model | mIoU | Dice | Top-1 | Top-5 | Macro F1 | Parameters |
 |---|---|---|---|---|---|---|
@@ -50,102 +36,71 @@ Scores on the official test set of 5,794 images. Each model was trained once, fo
 | MobileNetV2 encoder | 0.852 | 0.915 | 57.2% | 81.5% | 0.570 | 6.2 M |
 
 - The two U-Nets are practically equal. With one run each, a gap this small could be chance.
-- The notebook uses the **Base U-Net** as its final model because it had the highest validation score (0.8205 against 0.8193).
+- The **Base U-Net** is the default model because it had the highest validation score (0.8205 against 0.8193).
 - Most mistakes are between similar species, such as Elegant Tern and Caspian Tern.
 
-Full numbers are in [`results/test_results.csv`](results/test_results.csv).
+Full numbers: [`results/test_results.csv`](results/test_results.csv)
 
 ## Installation
 
-### Requirements
+**Requirements:** Python 3.12 (the tested version) and Git. Training needs a CUDA GPU. The repository includes the dataset, so cloning downloads about 2.3 GB.
 
-- Python 3.12 (the version tested locally)
-- Git, and a few GB of free disk space: the repository includes the dataset, so the clone downloads about 2.3 GB
-- For training, a CUDA GPU. The reported models were trained on a Kaggle T4
+```bash
+git clone https://github.com/AshvinAA/cub200-multitask-unet.git
+cd cub200-multitask-unet
+python -m venv .venv
+```
 
-### Steps
+Activate the environment and install the dependencies:
 
-1. Clone the repository:
+```bash
+.venv\Scripts\Activate.ps1       # Windows (PowerShell)
+source .venv/bin/activate        # Linux and macOS
 
-   ```bash
-   git clone https://github.com/AshvinAA/cub200-multitask-unet.git
-   cd cub200-multitask-unet
-   ```
+pip install -r requirements.txt
+```
 
-2. Create and activate a virtual environment:
-
-   ```bash
-   python -m venv .venv
-
-   # Windows (PowerShell)
-   .venv\Scripts\Activate.ps1
-
-   # Linux or macOS
-   source .venv/bin/activate
-   ```
-
-3. Install the dependencies:
-
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-   On Windows this installs the CPU version of PyTorch, which is enough for the demo. To train on a local GPU, install a CUDA build from [pytorch.org](https://pytorch.org/get-started/locally/).
+On Windows this installs the CPU version of PyTorch, which is enough for inference. To train on a local GPU, install a CUDA build from [pytorch.org](https://pytorch.org/get-started/locally/).
 
 ### Model weights
 
-The trained weights are too large for Git and **are not included in the repository**. The demo needs these files in a `checkpoints/` folder at the repository root:
+The trained weights are too large for Git and are not included in the repository. Inference with the two U-Nets needs these files:
 
 ```
-unet_base_raw_sgd_0.1_30ep_best.pt
-unet_attention_raw_sgd_0.1_30ep_best.pt
+checkpoints/unet_base_raw_sgd_0.1_30ep_best.pt
+checkpoints/unet_attention_raw_sgd_0.1_30ep_best.pt
 ```
 
-Ask for them by [opening an issue](https://github.com/AshvinAA/cub200-multitask-unet/issues), or [train the models yourself](#train-the-models).
+To get them, [open an issue](https://github.com/AshvinAA/cub200-multitask-unet/issues) or [train the models](#training).
 
 ## Usage
 
-Open `notebooks/CSE428_Project.ipynb` in VS Code or Jupyter and select the `.venv` environment as the kernel. The paths are relative, so the notebook must run from the `notebooks/` folder.
-
-Two settings in section 2.2 control what it does:
+Everything runs from [`notebooks/multitask_unet.ipynb`](notebooks/multitask_unet.ipynb). Open it in VS Code or Jupyter with the `.venv` environment as the kernel. Two settings in section 2.2 control what it does:
 
 | Setting | Default | Effect when `True` |
 |---|---|---|
 | `DEMO_ONLY` | `False` | Skips training and testing, and loads the saved models |
-| `SMOKE_TEST` | `False` | Runs the experiments on 16 training and 16 validation photos for 1–2 epochs, to catch errors. Writes to `smoke/` |
+| `SMOKE_TEST` | `False` | Runs every stage on a few photos to catch errors. Writes to `smoke/` |
 
-### Run the demo
+### Inference
 
-1. Put the [model weights](#model-weights) in `checkpoints/`.
-2. Set `DEMO_ONLY = True` in section 2.2.
-3. Run all cells. This takes under a minute on a laptop CPU.
+1. Place the [model weights](#model-weights) in `checkpoints/`.
+2. Set `DEMO_ONLY = True`.
+3. Run all cells, which takes about a minute on a laptop CPU, or use the command line:
 
-To run it from the command line instead, do steps 1 and 2, then:
+   ```bash
+   jupyter nbconvert --to notebook --execute notebooks/multitask_unet.ipynb --output predictions.ipynb
+   ```
 
-```bash
-jupyter nbconvert --to notebook --execute notebooks/CSE428_Project.ipynb --output demo_run.ipynb
-```
-
-The result is saved as `notebooks/demo_run.ipynb`.
-
-The last section predicts every photo in [`lab_images/`](lab_images) with both U-Nets. Add your own photos to that folder to include them.
-
-### Predict a single image
-
-After running the notebook, call either function in a new cell:
+Section 10.1 predicts every photo in [`examples/`](examples) with both U-Nets, including any you add. For a single image, call these functions in a new cell:
 
 ```python
-# Dataset image, by its row number (0 to 11787)
-predict(100)
-
-# Any image file
-predict_file("../lab_images/web_Cardinal.jpg")
-
-# Choose the model; the default is the one with the best validation score
-predict(100, "Attention U-Net")
+predict(100)                                 # dataset image, by row number (0 to 11787)
+predict_file("../examples/cardinal.jpg")     # any image file
+predict(100, "Attention U-Net")              # choose the model
 ```
 
-Each call shows the original image, the true mask and the predicted mask, then prints the five most likely species:
+Each call plots the photo, the true mask and the predicted mask, and prints the five most likely species:
 
 ```
 Model: Base U-Net
@@ -156,41 +111,47 @@ Model: Base U-Net
   Painted Bunting - 0.0%
 ```
 
-IoU is shown as `N/A` for photos that have no true mask.
+IoU is shown as `N/A` for photos without a true mask.
 
-### Train the models
+### Training
 
-All experiments together took about 14 hours on a Kaggle T4, so plan for more than one session.
+The experiments in the main notebook took about 14 hours on a Kaggle T4, split over several sessions.
 
 1. Upload `data/CUB_200_2011/`, `data/segmentations/` and `splits/` as a Kaggle Dataset, keeping the folder names.
-2. Import `notebooks/CSE428_Project.ipynb` into Kaggle, attach the dataset and choose the **GPU T4** accelerator.
-3. Keep `DEMO_ONLY = False` and run all cells. Training stops by itself before the session limit (`max_hours = 11`).
-4. To continue, attach the previous session's output as an input and run the notebook again. Finished runs are skipped and an unfinished run resumes.
+2. Import `notebooks/multitask_unet.ipynb` into Kaggle, attach the dataset and select the **GPU T4** accelerator.
+3. Keep `DEMO_ONLY = False` and run all cells. Training stops before the session limit (`max_hours = 11`).
+4. To continue, attach the output of the previous session and run the notebook again. Finished runs are skipped and an unfinished run resumes.
 
-> **Note:** the short runs are skipped if their JSON file exists in `results/`, and this repository includes those files. The five final models are skipped only if their weights are in `checkpoints/` too. To repeat every run, first move the JSON files out of `results/`. On Kaggle, leave `results/` out of the uploaded dataset.
+> [!NOTE]
+> Short runs are skipped if their JSON file exists in `results/`, which is the case in this repository. Final models are skipped only if their weights are also in `checkpoints/`. To repeat every run, first move the JSON files out of `results/`.
 
-## How it works
+## Architecture
 
+```mermaid
+flowchart LR
+    A["Photo<br/>3 × 256 × 256"] --> B["Encoder"]
+    B --> C["Bottleneck"]
+    C --> D["Decoder"]
+    B -. "4 skip connections" .-> D
+    D --> E["Mask<br/>256 × 256"]
+    C --> F["Classifier"]
+    F --> G["200 species scores"]
 ```
-photo (3x256x256) --> encoder --> bottleneck --> decoder ----> mask (256x256)
-                         |            |             ^
-                         |            +--> classifier --> 200 species scores
-                         +------ skip connections --+
-```
 
-In the Attention U-Net, each skip connection passes through an attention gate that can reduce less useful regions. Everything else matches the Base U-Net.
+In the Attention U-Net, each skip connection passes through an attention gate that can suppress less relevant regions. Everything else matches the Base U-Net.
 
-| Step | Choice |
+| Component | Choice |
 |---|---|
-| Split | 5,394 train, 600 validation (3 per species), 5,794 test (official) |
+| Data split | 5,394 train, 600 validation (3 per species), 5,794 test (official) |
 | Input | 256×256, aspect ratio kept, padded with zeros |
-| Masks | Pixels with a value of 128 or more count as bird |
-| Augmentation | Training only, 3 versions per photo each epoch: flip, rotation, shift, zoom, small colour changes, hidden square |
+| Augmentation | 3 versions per photo each epoch: flip, rotation, shift, zoom, small colour changes, hidden square |
 | Loss | BCE + Dice for the mask, plus cross-entropy with label smoothing of 0.1 |
-| Optimizer | SGD with momentum, warmup, then cosine decay |
+| Optimizer | SGD with momentum, one warmup epoch, then cosine decay |
 | Model selection | Highest average of validation IoU and top-1 accuracy |
 
-The settings were chosen in stages, using only the validation set:
+## Experiments
+
+Settings were chosen in stages, using only the validation set:
 
 | Stage | Question | Outcome |
 |---|---|---|
@@ -199,76 +160,62 @@ The settings were chosen in stages, using only the validation set:
 | C | Base or Attention U-Net? | Practically equal, both trained at a learning rate of 0.1 |
 | D | Which alternative encoder? | DenseNet-121 |
 
-## Project structure
+Two further runs are in [`notebooks/extended_experiments.ipynb`](notebooks/extended_experiments.ipynb), both with the DenseNet-121 encoder:
+
+| Stage | Question | Test mIoU | Test top-1 |
+|---|---|---|---|
+| E | Do attention gates help with a stronger encoder? | 0.862 | 61.9% |
+| F | Do learned loss weights help? | 0.886 | 38.1% |
+
+Learned loss weights gave the best masks of all the runs, but much weaker classification.
+
+### Limitations
+
+- **Single runs:** small differences between models are not conclusive.
+- **Encoder comparison:** the U-Nets used a different learning rate and batch size (8 instead of 16) from the other encoders, whose learning rate was tuned on EfficientNet-B0.
+- **Overfitting:** the class loss of the Base U-Net ended at 0.98 in training and 1.93 in validation.
+- **Scope:** the classifier always picks one of the 200 species, even for other birds or photos without a bird.
+
+## Repository structure
 
 ```
-notebooks/
-  CSE428_Project.ipynb   the project: data, models, training, results, demo
-archive/
-  cub200-multitask-kaggle.ipynb   older Kaggle run with two extra experiments
-data/                    CUB-200-2011 images, labels and segmentation masks
-splits/split.csv         train, validation and test split by image id
-results/                 one JSON file per run, plus test_results.csv
-lab_images/              sample photos for the demo
-checkpoints/             model weights (not in Git)
-requirements.txt         Python dependencies
+├── notebooks/
+│   ├── multitask_unet.ipynb         data, models, training, results and inference
+│   └── extended_experiments.ipynb   attention on DenseNet-121, learned loss weights
+├── data/                            CUB-200-2011 images, labels and masks
+├── splits/                          train, validation and test split
+├── results/                         one JSON file per run, and the test scores
+├── examples/                        sample photos and their credits
+├── assets/                          README images
+└── requirements.txt
 ```
-
-The archived notebook is the only record of two extra DenseNet-121 runs: one with attention gates (test mIoU 0.862, top-1 61.9%) and one with automatically learned loss weights (test mIoU 0.886, top-1 38.1%). The second has the best masks of all the runs, but far worse classification.
-
-## Limitations
-
-- **Single runs:** each model was trained once, so small differences between scores are not conclusive.
-- **Encoder comparison:** the U-Nets used a different learning rate and batch size (8 instead of 16) from the other three encoders. Stage D's learning rate was tuned on EfficientNet-B0, which may favour it.
-- **Overfitting:** the Base U-Net's class loss ended at 0.98 in training and 1.93 in validation.
-- **Scope:** the classifier always picks one of the 200 CUB species, even for other birds or photos without a bird.
 
 ## Contributing
 
 Bug reports, questions and improvements are welcome.
 
-1. For larger changes, [open an issue](https://github.com/AshvinAA/cub200-multitask-unet/issues) first to discuss the idea.
-2. Fork the repository and create a branch:
-
-   ```bash
-   git checkout -b my-change
-   ```
-
-3. Make the change. Keep the code short and simple, and explain each step in plain English, as the notebook does.
-4. Run the notebook with `SMOKE_TEST = True` to check that every stage still works.
+1. For larger changes, [open an issue](https://github.com/AshvinAA/cub200-multitask-unet/issues) first.
+2. Fork the repository and create a branch.
+3. Keep the code short and readable, and format it with `ruff format --line-length 120`.
+4. Run the notebook with `SMOKE_TEST = True`.
 5. Open a pull request that says what changed and why. If it affects the scores, include the new results.
 
-Do not commit model weights or Kaggle credentials. Choose settings using the validation set only, so that the test scores stay fair.
+Choose settings on the validation set only, and do not commit model weights or credentials.
 
 ## License
 
-**Code:** this repository does not have a license file yet, so no reuse permission is granted by default. Contact the authors before reusing the code.
-
-**Dataset:** the CUB-200-2011 authors do not own the copyright to the images, and restrict their use to non-commercial research and educational purposes. See the [dataset page](https://www.vision.caltech.edu/datasets/cub_200_2011/).
-
-**Demo photos:** the `web_*` files in `lab_images/` come from Wikimedia Commons and keep their own licenses:
-
-| File | Author | License |
-|---|---|---|
-| [`web_American_Goldfinch.jpg`](https://commons.wikimedia.org/wiki/File:Carduelis_tristis_-Michigan,_USA_-male-8.jpg) | Rodney Campbell | CC BY 2.0 |
-| [`web_Blue_Jay.jpg`](https://commons.wikimedia.org/wiki/File:Blue_jay_in_PP_%2830960%29.jpg) | Rhododendrites | CC BY-SA 4.0 |
-| [`web_Cardinal.jpg`](https://commons.wikimedia.org/wiki/File:Male_northern_cardinal_in_Central_Park_%2852612%29.jpg) | Rhododendrites | CC BY-SA 4.0 |
-| [`web_Horned_Puffin.jpg`](https://commons.wikimedia.org/wiki/File:Horned_Puffin_%2812980039874%29.jpg) | U.S. Fish & Wildlife Service, Alaska Region | Public domain |
-| [`web_Mallard.jpg`](https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_male_female_quadrat.jpg) | Richard Bartz | CC BY-SA 2.5 |
-| [`web_Painted_Bunting.jpg`](https://commons.wikimedia.org/wiki/File:Male_Painted_Bunting_Singing.jpg) | Dakota L. | CC BY 4.0 |
-
-The other two photos in that folder are from CUB-200-2011.
+- **Code:** no license has been added yet, so please contact the authors before reusing it.
+- **Dataset:** the use of the CUB-200-2011 images is restricted to non-commercial research and educational purposes. See the [dataset page](https://www.vision.caltech.edu/datasets/cub_200_2011/).
+- **Example photos:** see [`examples/CREDITS.md`](examples/CREDITS.md).
 
 ## Contact
 
-- **Questions and bugs:** [GitHub Issues](https://github.com/AshvinAA/cub200-multitask-unet/issues)
-- **Maintainer:** [@AshvinAA](https://github.com/AshvinAA)
-- **Authors:** Ashvin and SaiBerry22
+Created by Ashvin and SaiBerry22. For questions and bug reports, use [GitHub Issues](https://github.com/AshvinAA/cub200-multitask-unet/issues) or contact [@AshvinAA](https://github.com/AshvinAA).
 
-## Acknowledgements
+## References
 
-- **Dataset:** C. Wah, S. Branson, P. Welinder, P. Perona and S. Belongie, *The Caltech-UCSD Birds-200-2011 Dataset*, California Institute of Technology, CNS-TR-2011-001, 2011. Segmentations provided by Ryan Farrell.
-- **U-Net:** [Ronneberger et al., 2015](https://arxiv.org/abs/1505.04597)
-- **Attention U-Net:** [Oktay et al., 2018](https://arxiv.org/abs/1804.03999)
-- **Encoders:** [MobileNetV2](https://arxiv.org/abs/1801.04381), [DenseNet](https://arxiv.org/abs/1608.06993) and [EfficientNet](https://arxiv.org/abs/1905.11946), using the torchvision implementations
-- **Course material:** the data loading, U-Net blocks and training loop follow the CSE428 lab notebooks
+- C. Wah, S. Branson, P. Welinder, P. Perona and S. Belongie. *The Caltech-UCSD Birds-200-2011 Dataset*. California Institute of Technology, CNS-TR-2011-001, 2011. Segmentations by Ryan Farrell.
+- O. Ronneberger et al. [U-Net: Convolutional Networks for Biomedical Image Segmentation](https://arxiv.org/abs/1505.04597), 2015.
+- O. Oktay et al. [Attention U-Net: Learning Where to Look for the Pancreas](https://arxiv.org/abs/1804.03999), 2018.
+- A. Kendall et al. [Multi-Task Learning Using Uncertainty to Weigh Losses for Scene Geometry and Semantics](https://arxiv.org/abs/1705.07115), 2018.
+- Encoders: [MobileNetV2](https://arxiv.org/abs/1801.04381), [DenseNet](https://arxiv.org/abs/1608.06993) and [EfficientNet](https://arxiv.org/abs/1905.11946), from torchvision.
