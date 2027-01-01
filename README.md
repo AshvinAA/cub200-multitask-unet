@@ -1,18 +1,47 @@
-# CUB-200 Multitask U-Net
+<h1 align="center">CUB-200 Multitask U-Net</h1>
 
-![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
-![Dataset](https://img.shields.io/badge/Dataset-CUB--200--2011-2E7D32)
+<p align="center">
+  <b>Bird segmentation and fine-grained species classification in a single PyTorch model</b>
+</p>
 
-One PyTorch model that outlines the bird in a photo and identifies which of 200 species it is. It is trained from scratch on [CUB-200-2011](https://www.vision.caltech.edu/datasets/cub_200_2011/), without pretrained weights.
+<p align="center">
+  <a href="https://www.python.org/"><img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white"></a>
+  <a href="https://pytorch.org/"><img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white"></a>
+  <a href="https://opencv.org/"><img alt="OpenCV" src="https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white"></a>
+  <a href="https://scikit-learn.org/"><img alt="scikit-learn" src="https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white"></a>
+  <a href="notebooks/multitask_unet.ipynb"><img alt="Jupyter" src="https://img.shields.io/badge/Jupyter-F37626?logo=jupyter&logoColor=white"></a>
+  <a href="https://docs.astral.sh/ruff/"><img alt="Code style: Ruff" src="https://img.shields.io/badge/Code_style-Ruff-261230?logo=ruff&logoColor=D7FF64"></a>
+</p>
 
-![Input photos, with the predicted mask in red and the predicted species](assets/predictions.jpg)
+<p align="center">
+  <a href="https://www.vision.caltech.edu/datasets/cub_200_2011/"><img alt="Dataset: CUB-200-2011" src="https://img.shields.io/badge/Dataset-CUB--200--2011-2E7D32"></a>
+  <a href="#results"><img alt="Test mIoU: 0.872" src="https://img.shields.io/badge/Test_mIoU-0.872-1565C0"></a>
+  <a href="#results"><img alt="Test top-1: 73.2%" src="https://img.shields.io/badge/Test_top--1-73.2%25-1565C0"></a>
+  <a href="#overview"><img alt="Pretrained weights: none" src="https://img.shields.io/badge/Pretrained_weights-none-546E7A"></a>
+</p>
 
-*Base U-Net predictions on photos from outside the dataset. The predicted mask is in red, with the predicted species and confidence at the top. [Photo credits](examples/CREDITS.md)*
+<p align="center">
+  <a href="#results">Results</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#experiments">Experiments</a> ·
+  <a href="#contributing">Contributing</a>
+</p>
 
-**[Results](#results) · [Installation](#installation) · [Usage](#usage) · [Architecture](#architecture) · [Experiments](#experiments) · [Contributing](#contributing)**
+<p align="center">
+  <img alt="Input photos, with the predicted mask in red and the predicted species" src="assets/predictions.jpg" width="850">
+</p>
+
+<p align="center">
+  <sub>Base U-Net predictions on photos from outside the dataset. The predicted mask is in red, with the predicted species and confidence at the top. <a href="examples/CREDITS.md">Photo credits</a></sub>
+</p>
+
+---
 
 ## Overview
+
+One model outlines the bird in a photo and identifies which of 200 species it is. It is trained from scratch on [CUB-200-2011](https://www.vision.caltech.edu/datasets/cub_200_2011/), without pretrained weights.
 
 Segmentation and fine-grained classification share one encoder and are trained together. This repository compares a U-Net with an Attention U-Net, then replaces the encoder with three established networks under the same protocol.
 
@@ -28,7 +57,7 @@ Segmentation and fine-grained classification share one encoder and are trained t
 Official test set of 5,794 images. Each model was trained once, for 30 epochs.
 
 | Model | mIoU | Dice | Top-1 | Top-5 | Macro F1 | Parameters |
-|---|---|---|---|---|---|---|
+|:---|---:|---:|---:|---:|---:|---:|
 | Base U-Net | 0.870 | 0.925 | 72.8% | 89.7% | 0.728 | 31.2 M |
 | **Attention U-Net** | **0.872** | **0.926** | **73.2%** | **90.0%** | **0.732** | 32.3 M |
 | DenseNet-121 encoder | 0.863 | 0.921 | 62.9% | 84.9% | 0.625 | 11.1 M |
@@ -136,7 +165,18 @@ flowchart LR
     D --> E["Mask<br/>256 × 256"]
     C --> F["Classifier"]
     F --> G["200 species scores"]
+
+    classDef io fill:#ECEFF1,stroke:#546E7A,color:#263238
+    classDef shared fill:#E3F2FD,stroke:#1565C0,color:#0D47A1
+    classDef seg fill:#E8F5E9,stroke:#2E7D32,color:#1B5E20
+    classDef cls fill:#FFF3E0,stroke:#EF6C00,color:#BF360C
+    class A io
+    class B,C shared
+    class D,E seg
+    class F,G cls
 ```
+
+Blue is the shared encoder, green the segmentation branch and orange the classification branch.
 
 In the Attention U-Net, each skip connection passes through an attention gate that can suppress less relevant regions. Everything else matches the Base U-Net.
 
@@ -154,7 +194,7 @@ In the Attention U-Net, each skip connection passes through an attention gate th
 Settings were chosen in stages, using only the validation set:
 
 | Stage | Question | Outcome |
-|---|---|---|
+|:---:|:---|:---|
 | A | Does contrast enhancement help? | No. Raw photos scored slightly higher than CLAHE and histogram equalisation |
 | B | Which optimizer and learning rate? | SGD at 0.03, out of 8 combinations with AdamW and SGD |
 | C | Base or Attention U-Net? | Practically equal, both trained at a learning rate of 0.1 |
@@ -163,7 +203,7 @@ Settings were chosen in stages, using only the validation set:
 Two further runs are in [`notebooks/extended_experiments.ipynb`](notebooks/extended_experiments.ipynb), both with the DenseNet-121 encoder:
 
 | Stage | Question | Test mIoU | Test top-1 |
-|---|---|---|---|
+|:---:|:---|---:|---:|
 | E | Do attention gates help with a stronger encoder? | 0.862 | 61.9% |
 | F | Do learned loss weights help? | 0.886 | 38.1% |
 
@@ -219,3 +259,5 @@ Created by Ashvin and SaiBerry22. For questions and bug reports, use [GitHub Iss
 - O. Oktay et al. [Attention U-Net: Learning Where to Look for the Pancreas](https://arxiv.org/abs/1804.03999), 2018.
 - A. Kendall et al. [Multi-Task Learning Using Uncertainty to Weigh Losses for Scene Geometry and Semantics](https://arxiv.org/abs/1705.07115), 2018.
 - Encoders: [MobileNetV2](https://arxiv.org/abs/1801.04381), [DenseNet](https://arxiv.org/abs/1608.06993) and [EfficientNet](https://arxiv.org/abs/1905.11946), from torchvision.
+
+<p align="right"><a href="#cub-200-multitask-u-net">Back to top</a></p>
