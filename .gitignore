@@ -16,5 +16,8 @@ access_token
 .DS_Store
 Thumbs.db
 
+# Output of the quick test (SMOKE_TEST = True)
+smoke/
+
 # Large files for the Kaggle demo (GitHub rejects files over 100 MB)
 demo/

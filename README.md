@@ -167,7 +167,7 @@ All experiments together took about 14 hours on a Kaggle T4, so plan for more th
 3. Keep `DEMO_ONLY = False` and run all cells. Training stops by itself before the session limit (`max_hours = 11`).
 4. To continue, attach the previous session's output as an input and run the notebook again. Finished runs are skipped and an unfinished run resumes.
 
-> **Note:** a run counts as finished if its JSON file exists in `results/`, and this repository includes those files. To retrain locally, first move the JSON files out of `results/`. Otherwise training is skipped and the notebook fails when it looks for the missing weights. On Kaggle, do not upload `results/` if you want to train from scratch.
+> **Note:** the short runs are skipped if their JSON file exists in `results/`, and this repository includes those files. The five final models are skipped only if their weights are in `checkpoints/` too. To repeat every run, first move the JSON files out of `results/`. On Kaggle, leave `results/` out of the uploaded dataset.
 
 ## How it works
 
@@ -203,21 +203,18 @@ The settings were chosen in stages, using only the validation set:
 
 ```
 notebooks/
-  CSE428_Project.ipynb   main notebook: data, models, training, results, demo
-  (other notebooks)      earlier and alternative versions
+  CSE428_Project.ipynb   the project: data, models, training, results, demo
+archive/
+  cub200-multitask-kaggle.ipynb   older Kaggle run with two extra experiments
 data/                    CUB-200-2011 images, labels and segmentation masks
 splits/split.csv         train, validation and test split by image id
 results/                 one JSON file per run, plus test_results.csv
 lab_images/              sample photos for the demo
 checkpoints/             model weights (not in Git)
-PrevioiusNotebooks/      course lab notebooks
-ResearchPapers/          reference papers
-PLAN.md                  original design plan
-DEVELOPMENT_PLAN.md      original order of work
 requirements.txt         Python dependencies
 ```
 
-The two plan files were written before training, so some details in them are out of date.
+The archived notebook is the only record of two extra DenseNet-121 runs: one with attention gates (test mIoU 0.862, top-1 61.9%) and one with automatically learned loss weights (test mIoU 0.886, top-1 38.1%). The second has the best masks of all the runs, but far worse classification.
 
 ## Limitations
 
@@ -241,7 +238,7 @@ Bug reports, questions and improvements are welcome.
 4. Run the notebook with `SMOKE_TEST = True` to check that every stage still works.
 5. Open a pull request that says what changed and why. If it affects the scores, include the new results.
 
-Do not commit model weights, Kaggle credentials or the `smoke/` folder. Choose settings using the validation set only, so that the test scores stay fair.
+Do not commit model weights or Kaggle credentials. Choose settings using the validation set only, so that the test scores stay fair.
 
 ## License
 
